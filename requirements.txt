@@ -1,8 +1,12 @@
 numpy
-matplotlib
-opencv-python
 scipy
 pandas
+matplotlib
+seaborn
+opencv-python
 natsort
 tifffile
 Pillow
+tqdm
+nd2
+pytest
