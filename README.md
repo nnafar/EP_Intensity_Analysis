@@ -50,6 +50,24 @@ This guide is for **new users**. It explains how to run the pipeline from **VS C
 | 2b | `batch_run.py` | To analyse **many** experiments at once | Same as 2a, for every experiment |
 | 3 | `run_bulk.py` | After all experiments are analysed | `Bulk_Analysis_Results/` with pooled figures |
 
+### Quick start: analyse a whole folder
+
+Already set up? Set `DATA_ROOT` at the top of `batch_run.py` to the folder that holds your data, then run these three commands in order:
+
+```bash
+python interactive_select.py --all
+```
+
+```bash
+python batch_run.py --dry-run
+```
+
+```bash
+python batch_run.py
+```
+
+The first opens the circle selector for **every experiment under the folder that doesn't have circles yet**, one after another. Press Enter after each one. The second shows what will run. The third runs everything with no further input. Afterwards, `python run_bulk.py` makes the pooled figures.
+
 ---
 
 ## 1. What you need
@@ -142,11 +160,7 @@ pip install -r requirements.txt
 python -c "import numpy, scipy, pandas, matplotlib, seaborn, cv2, nd2, tqdm; print('All packages OK')"
 ```
 
-If you see `All packages OK`, you're ready. You can also run the unit tests:
-
-```bash
-python -m pytest tests
-```
+If you see `All packages OK`, you're ready.
 
 ---
 
@@ -243,11 +257,26 @@ Always run scripts **from the repository folder** (the folder containing `config
 
 **Then run each step in the terminal:**
 
-**Step 1: draw circles** (once per experiment, after setting `DATA_FOLDER` and `EXPERIMENT_BASE_NAME` in `config.py`):
+**Step 1: draw circles.** To draw them for **every** experiment under `DATA_ROOT` that doesn't have circles yet, one after another:
+
+```bash
+python interactive_select.py --all
+```
+
+Or for just **one** experiment, the one set by `DATA_FOLDER` and `EXPERIMENT_BASE_NAME` in `config.py`:
 
 ```bash
 python interactive_select.py
 ```
+
+Options for `--all` mode:
+
+| Command | Effect |
+|---|---|
+| `python interactive_select.py --all --data-root "D:\Data\EP"` | Scan a different folder than `DATA_ROOT` in `batch_run.py` |
+| `python interactive_select.py --all --include 400V` | Only experiments whose name matches `400V` |
+| `python interactive_select.py --all --exclude 900V` | Skip experiments whose name matches `900V` |
+| `python interactive_select.py --all --redo` | Also redraw experiments that already have circles |
 
 **Step 2a: analyse that one experiment:**
 
@@ -305,7 +334,8 @@ Choose which stages run by editing the `RUN_*` switches at the top of `run_bulk.
 
 | Step | Open this file | Before pressing F5 |
 |---|---|---|
-| 1 | `interactive_select.py` | Set `DATA_FOLDER` and `EXPERIMENT_BASE_NAME` in `config.py` and **save** it |
+| 1 (whole folder) | `interactive_select.py` | In its **SPYDER SETTINGS** block set `ALL_EXPERIMENTS = True` (and optionally `DATA_ROOT`, `INCLUDE`, `EXCLUDE`, `REDO`) |
+| 1 (one experiment) | `interactive_select.py` | Leave `ALL_EXPERIMENTS = False`; set `DATA_FOLDER` and `EXPERIMENT_BASE_NAME` in `config.py` and **save** it |
 | 2a | `run_analysis.py` | Same as above |
 | 2b | `batch_run.py` | Edit the **SPYDER SETTINGS** block at the top (`DRY_RUN`, `INCLUDE`, `EXCLUDE`, `FORCE`) and `DATA_ROOT` |
 | 3 | `run_bulk.py` | Edit the `RUN_*` switches and `MONTAGE_DATA_ROOT` at the top |
@@ -342,7 +372,10 @@ A window opens showing the first frame of the **membrane** channel. Mark each ve
 | Draw a circle | **Left-click** one edge of the GUV, then **left-click** the opposite edge |
 | Cancel the circle in progress / remove the nearest circle | **Right-click** |
 | Confirm and save | **Enter** or **Space** |
-| Cancel without saving | **Escape** |
+| Cancel without saving (in `--all` mode: **skip** this experiment and go to the next) | **Escape** |
+| Stop the loop (`--all` mode only) | **Q** |
+
+In `--all` mode, the experiment's name and its position in the list (e.g. `[3/12]`) are shown at the bottom of the image. A summary at the end lists how many were saved, skipped or couldn't be loaded. Skipped experiments and ones you didn't reach are picked up the next time you run `--all`, because only experiments without a circles file are shown.
 
 The circles are saved to:
 
@@ -354,7 +387,8 @@ Tips:
 - Draw circles that sit **on the membrane ring**. They're only a starting guess; the tracker refines them frame by frame.
 - Skip vesicles touching the image edge, overlapping a neighbour, or out of focus.
 - To redo the circles, delete the `.json` file and run the selector again.
-- **`batch_run.py` cannot draw circles for you.** Experiments without a circles file are listed and skipped. Run the selector for each of them first, changing `DATA_FOLDER`/`EXPERIMENT_BASE_NAME` in `config.py` each time.
+- **`batch_run.py` cannot draw circles for you.** Experiments without a circles file are listed and skipped. Run `python interactive_select.py --all` first. It finds experiments the same way `batch_run.py` does and saves each file where `batch_run.py` looks for it.
+- `--all` mode works with `.nd2` input only (`INPUT_FORMAT = 'ND2'`), like `batch_run.py`.
 
 ---
 
@@ -397,7 +431,7 @@ Files to look at first after a run:
 | `ModuleNotFoundError: No module named 'nd2'` (or `seaborn`, `tqdm`, `cv2`) | The wrong environment is active, or packages are missing. Activate `ep_analysis` and run `pip install -r requirements.txt`. In Spyder, check the interpreter setting. |
 | `ERROR: ND2 file not found` | `DATA_FOLDER` or `EXPERIMENT_BASE_NAME` doesn't match the file on disk. The base name must not include `.nd2`. |
 | `DATA_ROOT does not exist` | Set `DATA_ROOT` at the top of `batch_run.py` (or pass `--data-root`). |
-| Batch run says experiments *"have no GUV circles JSON and CANNOT be batched"* | Run `interactive_select.py` for each experiment it lists. |
+| Batch run says experiments *"have no GUV circles JSON and CANNOT be batched"* | Run `python interactive_select.py --all`. It opens only those experiments. |
 | Batch run says *"already analysed"* and skips everything | Results already exist. Use `--force` (or `FORCE = True`) to redo them. |
 | Tracking follows nothing / every GUV "ruptures" at frame 0–1 | Probably the wrong channel order. Check `ND2_CHANNEL_IDX_*` in `config.py`. The startup check (`VALIDATE_CHANNEL_ASSIGNMENT = True`) warns about this. |
 | Selector window doesn't appear | It may be behind other windows. In Spyder, use a dedicated console. On a remote server without a display, the selector can't run; draw circles on a local machine and copy the `.json` over. |
@@ -415,7 +449,7 @@ Files to look at first after a run:
 
 | File | Purpose |
 |---|---|
-| `interactive_select.py` | Draw starting circles around each GUV. Saves the circles JSON. |
+| `interactive_select.py` | Draw starting circles around each GUV. Saves the circles JSON. `--all` loops over every experiment under a folder that has none yet. |
 | `run_analysis.py` | Full analysis of **one** experiment (tracking → background → pulse detection → fates → normalisation → fitting → export). |
 | `batch_run.py` | Runs `run_analysis.py` on every `.nd2` under `DATA_ROOT`, one subprocess per experiment, with a QC summary at the end. |
 | `run_bulk.py` | Post-batch pooled analysis: runs the bulk intensity, cortex, tau, montage and susceptibility stages below. |
@@ -438,7 +472,7 @@ Files to look at first after a run:
 | `susceptibility.py` | Size-matched comparison of Bare vs Branched (cortex / lumenal-only) populations against field strength. |
 | `sync_exit_qc_patch.py` | Reference copy of the synchronised-exit QC patch (already merged; not run). |
 | `Original/Original_code.py` | The original prototype script, kept for reference. |
-| `tests/` | Unit tests (`python -m pytest tests`). |
+| `tests/` | Unit tests. Out of date: they test functions that have since been renamed or removed, so they currently fail. |
 
 ---
 
